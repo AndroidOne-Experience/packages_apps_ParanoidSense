@@ -27,7 +27,7 @@ android_app {
 
     required: [
         "libFaceDetectCA",
-        "libmegface",
+        "libmegface-paranoid",
         "libMegviiUnlock",
         "libMegviiUnlock-jni-1.2",
         "default_permissions_co.aospa.sense.xml",
@@ -59,12 +59,12 @@ cc_prebuilt_library_shared {
 }
 
 cc_prebuilt_library_shared {
-    name: "libmegface",
+    name: "libmegface-paranoid",
     strip: {
         none: true,
     },
     target: {
-        android_arm64: { srcs: [ "lib/libmegface.so" ] },
+        android_arm64: { srcs: [ "lib/libmegface-paranoid.so" ] },
     },
 
     compile_multilib: "64",
