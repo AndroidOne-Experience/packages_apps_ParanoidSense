@@ -45,6 +45,7 @@ class SenseService : Service() {
     private var mCameraId = 0
     private var mChallengeCount = 0
     private var mUserId = 0
+    private val mLockoutStateLock = Any()
     private var mAuthenticationErrorCount = 0
     private var mAuthenticationErrorThrottleCount = 0
     private var mLockoutType = LOCKOUT_TYPE_DISABLED
@@ -62,13 +63,15 @@ class SenseService : Service() {
                 Log.d(TAG, "OnReceive intent = $intent")
             }
             when (action) {
-                ALARM_TIMEOUT_FREEZED -> synchronized(mLockoutType) {
+                ALARM_TIMEOUT_FREEZED -> synchronized(mLockoutStateLock) {
                     mLockoutType = LOCKOUT_TYPE_IDLE
                 }
                 ALARM_FAIL_TIMEOUT_LOCKOUT -> {
                     cancelLockoutTimer()
-                    synchronized(mLockoutType) { mLockoutType = LOCKOUT_TYPE_DISABLED }
-                    synchronized(mAuthenticationErrorCount) { mAuthenticationErrorCount = 0 }
+                    synchronized(mLockoutStateLock) {
+                        mLockoutType = LOCKOUT_TYPE_DISABLED
+                        mAuthenticationErrorCount = 0
+                    }
                 }
                 Intent.ACTION_SCREEN_OFF, Intent.ACTION_USER_PRESENT -> {
                     mUserUnlocked = action == Intent.ACTION_USER_PRESENT
@@ -129,7 +132,7 @@ class SenseService : Service() {
                     if (withFace) {
                         increaseAndCheckLockout()
                     }
-                    if (mLockoutType != LOCKOUT_TYPE_DISABLED) {
+                    if (getLockoutType() != LOCKOUT_TYPE_DISABLED) {
                         sendLockoutError()
                     } else {
                         mSenseReceiver?.onAuthenticated(
@@ -364,10 +367,12 @@ class SenseService : Service() {
     }
 
     private fun increaseAndCheckLockout() {
-        if (mOnLockoutTimer || mLockoutType != LOCKOUT_TYPE_DISABLED) {
-            return
-        }
-        synchronized(mAuthenticationErrorCount) {
+        var shouldCancelLockoutTimer = false
+        var shouldStartLockoutTimer = false
+        synchronized(mLockoutStateLock) {
+            if (mOnLockoutTimer || mLockoutType != LOCKOUT_TYPE_DISABLED) {
+                return@synchronized
+            }
             mAuthenticationErrorCount += 1
             mAuthenticationErrorThrottleCount += 1
             if (Util.IS_DEBUG_LOGGING) Log.d(
@@ -378,21 +383,23 @@ class SenseService : Service() {
             if (mUserUnlocked && mAuthenticationErrorCount == MAX_FAILED_ATTEMPTS_LOCKOUT_TIMED) {
                 Log.d(TAG, "Too many attempts, lockout permanent because device is unlocked")
                 mLockoutType = LOCKOUT_TYPE_PERMANENT
-                cancelLockoutTimer()
+                shouldCancelLockoutTimer = true
             } else if (mAuthenticationErrorThrottleCount == MAX_FAILED_ATTEMPTS_LOCKOUT_PERMANENT) {
-                synchronized(mLockoutType) {
-                    Log.d(TAG, "Too many attempts, lockout permanent")
-                    mLockoutType = LOCKOUT_TYPE_PERMANENT
-                    cancelLockoutTimer()
-                }
+                Log.d(TAG, "Too many attempts, lockout permanent")
+                mLockoutType = LOCKOUT_TYPE_PERMANENT
+                shouldCancelLockoutTimer = true
             } else if (mAuthenticationErrorCount == MAX_FAILED_ATTEMPTS_LOCKOUT_TIMED) {
-                synchronized(mLockoutType) {
-                    Log.d(TAG, "Too many attempts, lockout for 30s")
-                    mLockoutType = LOCKOUT_TYPE_TIMED
-                }
+                Log.d(TAG, "Too many attempts, lockout for 30s")
+                mLockoutType = LOCKOUT_TYPE_TIMED
                 mAuthenticationErrorCount = 0
-                startLockoutTimer()
+                shouldStartLockoutTimer = true
             }
+        }
+        if (shouldCancelLockoutTimer) {
+            cancelLockoutTimer()
+        }
+        if (shouldStartLockoutTimer) {
+            startLockoutTimer()
         }
     }
 
@@ -409,7 +416,7 @@ class SenseService : Service() {
     }
 
     private fun resetLockoutCount() {
-        synchronized(mAuthenticationErrorCount) {
+        synchronized(mLockoutStateLock) {
             mAuthenticationErrorCount = 0
             mAuthenticationErrorThrottleCount = 0
             mLockoutType = LOCKOUT_TYPE_DISABLED
@@ -501,7 +508,7 @@ class SenseService : Service() {
                 } catch (e: RemoteException) {
                     e.printStackTrace()
                 }
-            } else if (mLockoutType != LOCKOUT_TYPE_DISABLED) {
+            } else if (getLockoutType() != LOCKOUT_TYPE_DISABLED) {
                 sendLockoutError()
             } else {
                 mWorkHandler!!.post {
@@ -601,9 +608,11 @@ class SenseService : Service() {
         }
     }
 
+    private fun getLockoutType(): Int = synchronized(mLockoutStateLock) { mLockoutType }
+
     private fun sendLockoutError() {
         var errorCode = 0
-        when (mLockoutType) {
+        when (getLockoutType()) {
             LOCKOUT_TYPE_PERMANENT -> errorCode =
                 BiometricFaceConstants.FACE_ERROR_LOCKOUT_PERMANENT
             LOCKOUT_TYPE_TIMED -> errorCode = BiometricFaceConstants.FACE_ERROR_LOCKOUT
