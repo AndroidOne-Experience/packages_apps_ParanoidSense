@@ -30,9 +30,9 @@ android_app {
         "libmegface-paranoid",
         "libMegviiUnlock",
         "libMegviiUnlock-jni-1.2",
-        "default_permissions_co.aospa.sense.xml",
-        "hiddenapi-whitelist-co.aospa.sense.xml",
-        "privapp_whitelist_co.aospa.sense.xml",
+        "default_permissions_io.androidone.faceunlock.xml",
+        "hiddenapi-whitelist-io.androidone.faceunlock.xml",
+        "privapp_whitelist_io.androidone.faceunlock.xml",
         "ParanoidSenseOverlay",
     ],
 
@@ -107,19 +107,19 @@ java_import {
 }
 
 prebuilt_etc {
-    name: "default_permissions_co.aospa.sense.xml",
-    src: "permissions/default_permissions_co.aospa.sense.xml",
+    name: "default_permissions_io.androidone.faceunlock.xml",
+    src: "permissions/default_permissions_io.androidone.faceunlock.xml",
     sub_dir: "default-permissions",
 }
 
 prebuilt_etc {
-    name: "hiddenapi-whitelist-co.aospa.sense.xml",
-    src: "permissions/hiddenapi-whitelist-co.aospa.sense.xml",
+    name: "hiddenapi-whitelist-io.androidone.faceunlock.xml",
+    src: "permissions/hiddenapi-whitelist-io.androidone.faceunlock.xml",
     sub_dir: "sysconfig",
 }
 
 prebuilt_etc {
-    name: "privapp_whitelist_co.aospa.sense.xml",
-    src: "permissions/privapp_whitelist_co.aospa.sense.xml",
+    name: "privapp_whitelist_io.androidone.faceunlock.xml",
+    src: "permissions/privapp_whitelist_io.androidone.faceunlock.xml",
     sub_dir: "permissions",
 }
